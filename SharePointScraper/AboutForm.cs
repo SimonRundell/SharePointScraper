@@ -13,7 +13,7 @@ public class AboutForm : Form
     {
         Text = "About SharePoint Scraper";
         Width = 520;
-        Height = 420;
+        Height = 480;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
@@ -23,10 +23,15 @@ public class AboutForm : Form
         var iconPath = Path.Combine(AppContext.BaseDirectory, "SharePointScraper.ico");
         if (File.Exists(iconPath)) Icon = new Icon(iconPath);
 
-        var layout = new TableLayoutPanel
+        // FlowLayoutPanel (TopDown), not TableLayoutPanel: a single-column TableLayoutPanel here was
+        // sizing its one column to a shared width derived from all children, which clipped the widest
+        // one (the licence link) regardless of that control's own Width/AutoSize settings. FlowLayoutPanel
+        // stacks children at their own natural size with no shared-column sizing to fight.
+        var layout = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 1,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
             Padding = new Padding(16),
             AutoSize = true
         };
@@ -86,9 +91,7 @@ public class AboutForm : Form
         var linkLicence = new LinkLabel
         {
             Text = "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-            AutoSize = false,
-            Width = 440,
-            Height = 20,
+            AutoSize = true,
             Margin = new Padding(3, 3, 3, 12)
         };
         linkLicence.LinkClicked += (_, _) =>
