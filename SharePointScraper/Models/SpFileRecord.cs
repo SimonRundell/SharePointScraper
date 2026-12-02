@@ -10,13 +10,14 @@ public class SpFileRecord
     public string FileName { get; set; } = "";
     public string ServerRelativeUrl { get; set; } = "";
     public DateTime? LastModifiedUtc { get; set; }
-    public long SizeBytes { get; set; }
 
     /// <summary>Computed at read time, not stored - whole seconds between LastModifiedUtc and now.
     /// Refreshes whenever the grid re-reads this row (each scan/rescan), not continuously.</summary>
     public long? SecondsSinceModified => LastModifiedUtc.HasValue
         ? (long)(DateTime.UtcNow - LastModifiedUtc.Value).TotalSeconds
         : null;
+
+    public long SizeBytes { get; set; }
 
     /// <summary>URL that opens this file in its Office Online viewer/editor. Not shown as a grid
     /// column (Browsable(false)) - used only by the "open on row selection" feature.</summary>
