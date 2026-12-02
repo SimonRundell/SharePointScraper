@@ -12,7 +12,7 @@ public class AboutForm : Form
     public AboutForm()
     {
         Text = "About SharePoint Scraper";
-        Width = 480;
+        Width = 520;
         Height = 420;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -86,7 +86,9 @@ public class AboutForm : Form
         var linkLicence = new LinkLabel
         {
             Text = "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-            AutoSize = true,
+            AutoSize = false,
+            Width = 440,
+            Height = 20,
             Margin = new Padding(3, 3, 3, 12)
         };
         linkLicence.LinkClicked += (_, _) =>
