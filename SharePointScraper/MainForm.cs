@@ -212,6 +212,12 @@ public class MainForm : Form
         if (_scanning || _webView.CoreWebView2 == null) return;
         _scanning = true;
         _monitorCts?.Cancel();
+        // Stays true until after the tab switch in `finally` below, not just around the _records.Add
+        // loop - switching to the Results tab hands the grid focus, and a freshly-focused DataGridView
+        // with no CurrentCell auto-selects cell (0,0) to stay keyboard-navigable, firing
+        // SelectionChanged *again* after the population loop's own suppression window had already
+        // closed. That second, later event was what kept opening the first student automatically.
+        _suppressSelectionHandling = true;
 
         _records.Clear();
         // Deliberately NOT switching to the Results tab here (unlike the crawl itself). Comparing
@@ -248,18 +254,8 @@ public class MainForm : Form
                 .OrderBy(r => r.Student)
                 .ToList();
 
-            _suppressSelectionHandling = true;
-            try
-            {
-                foreach (var r in latestPerStudent)
-                    _records.Add(r);
-            }
-            finally
-            {
-                _suppressSelectionHandling = false;
-            }
-            _grid.ClearSelection();
-            _grid.CurrentCell = null;
+            foreach (var r in latestPerStudent)
+                _records.Add(r);
 
             Log($"Done. {results.Count} files scanned across {results.Select(r => r.Student).Distinct().Count()} students " +
                 $"- showing each student's most recently modified file. {client.RequestCount} requests made.");
@@ -285,6 +281,9 @@ public class MainForm : Form
         {
             Cursor = Cursors.Default;
             _tabs.SelectedTab = _tabResults;
+            _grid.ClearSelection();
+            _grid.CurrentCell = null;
+            _suppressSelectionHandling = false;
             _scanning = false;
         }
     }
