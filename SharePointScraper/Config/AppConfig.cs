@@ -17,6 +17,10 @@ public class AppConfig
     public int MaxRetries { get; set; } = 5;
     public int MonitorIntervalMinutes { get; set; } = 5;
 
+    /// <summary>.NET custom date/time format string used to display LastModified in the grid.
+    /// Default matches the Europe/London (en-GB) convention: dd/MM/yyyy, 24-hour clock.</summary>
+    public string DateFormat { get; set; } = "dd/MM/yyyy HH:mm";
+
     /// <summary>Built from TenantRootUrl + SelectedClassName - not stored directly, so it's always
     /// in sync with whichever class is currently selected in Settings.</summary>
     public string BaseSiteUrl => $"{TenantRootUrl}/sites/{SelectedClassName}";

@@ -18,6 +18,10 @@ public class MainForm : Form
     private bool _scanning;
     private string? _lastOpenedUrl;
     private DocumentViewerForm? _viewerForm;
+    // Populating _records programmatically (initial scan, periodic rescan) can trigger DataGridView's
+    // automatic "select the first row" behaviour, which otherwise fires Grid_SelectionChanged and opens
+    // a student's document the user never actually clicked on. Set around every such population.
+    private bool _suppressSelectionHandling;
 
     private WebView2 _webView = null!;
     private TabControl _tabs = null!;
@@ -40,6 +44,12 @@ public class MainForm : Form
         // everything else is display-only.
         for (var i = 0; i < _grid.Columns.Count; i++)
             _grid.Columns[i].ReadOnly = i != 0;
+        _grid.Columns[nameof(SpFileRecord.ServerRelativeUrl)].Visible = false;
+        _grid.Columns[nameof(SpFileRecord.LastModifiedUtc)].HeaderText = "Last Modified";
+        _grid.Columns[nameof(SpFileRecord.SizeBytes)].HeaderText = "Size (Bytes)";
+        _grid.Columns[nameof(SpFileRecord.SecondsSinceModified)].HeaderText = "Seconds Since Modified";
+        _grid.CellFormatting += Grid_CellFormatting;
+        UpdateGoToSiteButtonText();
         Log($"Logging full run detail to {_fileLogger.FilePath}");
         _ = InitWebViewAsync();
     }
@@ -128,6 +138,22 @@ public class MainForm : Form
     {
         using var dlg = new SettingsForm(_config);
         dlg.ShowDialog(this);
+        UpdateGoToSiteButtonText();
+        _grid.Refresh(); // picks up a changed date format immediately rather than waiting for the next scan
+    }
+
+    private void UpdateGoToSiteButtonText() => _btnGoToSite.Text = $"Load {_config.SelectedClassName}";
+
+    /// <summary>Formats LastModifiedUtc for display using the configurable date format, converted to
+    /// local time. Done here rather than baked into the model so changing the format in Settings takes
+    /// effect immediately without needing a fresh scan.</summary>
+    private void Grid_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
+    {
+        if (_grid.Columns[e.ColumnIndex].Name != nameof(SpFileRecord.LastModifiedUtc)) return;
+        if (e.Value is not DateTime dt) return;
+
+        e.Value = dt.ToLocalTime().ToString(_config.DateFormat);
+        e.FormattingApplied = true;
     }
 
     private void BtnGoToSite_Click(object? sender, EventArgs e)
@@ -222,8 +248,18 @@ public class MainForm : Form
                 .OrderBy(r => r.Student)
                 .ToList();
 
-            foreach (var r in latestPerStudent)
-                _records.Add(r);
+            _suppressSelectionHandling = true;
+            try
+            {
+                foreach (var r in latestPerStudent)
+                    _records.Add(r);
+            }
+            finally
+            {
+                _suppressSelectionHandling = false;
+            }
+            _grid.ClearSelection();
+            _grid.CurrentCell = null;
 
             Log($"Done. {results.Count} files scanned across {results.Select(r => r.Student).Distinct().Count()} students " +
                 $"- showing each student's most recently modified file. {client.RequestCount} requests made.");
@@ -298,33 +334,41 @@ public class MainForm : Form
 
                     Log($"Rescan: {results.Count} files across {latestPerStudent.Count} students. {client.RequestCount} requests made so far.");
 
-                    foreach (var latest in latestPerStudent)
+                    _suppressSelectionHandling = true;
+                    try
                     {
-                        var index = -1;
-                        for (var i = 0; i < _records.Count; i++)
+                        foreach (var latest in latestPerStudent)
                         {
-                            if (_records[i].Student == latest.Student) { index = i; break; }
+                            var index = -1;
+                            for (var i = 0; i < _records.Count; i++)
+                            {
+                                if (_records[i].Student == latest.Student) { index = i; break; }
+                            }
+
+                            if (index < 0)
+                            {
+                                Log($"  NEW STUDENT: {latest.Student} - '{latest.FileName}'");
+                                _records.Add(latest);
+                                continue;
+                            }
+
+                            var existing = _records[index];
+                            if (existing.ServerRelativeUrl == latest.ServerRelativeUrl && existing.LastModifiedUtc == latest.LastModifiedUtc)
+                                continue;
+
+                            Log($"  CHANGE: {latest.Student} - '{existing.FileName}' ({existing.LastModifiedUtc:u}) -> '{latest.FileName}' ({latest.LastModifiedUtc:u})");
+                            existing.Assignment = latest.Assignment;
+                            existing.FileName = latest.FileName;
+                            existing.ServerRelativeUrl = latest.ServerRelativeUrl;
+                            existing.LastModifiedUtc = latest.LastModifiedUtc;
+                            existing.SizeBytes = latest.SizeBytes;
+                            existing.OpenUrl = latest.OpenUrl;
+                            _records.ResetItem(index);
                         }
-
-                        if (index < 0)
-                        {
-                            Log($"  NEW STUDENT: {latest.Student} - '{latest.FileName}'");
-                            _records.Add(latest);
-                            continue;
-                        }
-
-                        var existing = _records[index];
-                        if (existing.ServerRelativeUrl == latest.ServerRelativeUrl && existing.LastModifiedUtc == latest.LastModifiedUtc)
-                            continue;
-
-                        Log($"  CHANGE: {latest.Student} - '{existing.FileName}' ({existing.LastModifiedUtc:u}) -> '{latest.FileName}' ({latest.LastModifiedUtc:u})");
-                        existing.Assignment = latest.Assignment;
-                        existing.FileName = latest.FileName;
-                        existing.ServerRelativeUrl = latest.ServerRelativeUrl;
-                        existing.LastModifiedUtc = latest.LastModifiedUtc;
-                        existing.SizeBytes = latest.SizeBytes;
-                        existing.OpenUrl = latest.OpenUrl;
-                        _records.ResetItem(index);
+                    }
+                    finally
+                    {
+                        _suppressSelectionHandling = false;
                     }
                 }
                 finally
@@ -347,6 +391,7 @@ public class MainForm : Form
     /// </summary>
     private void Grid_SelectionChanged(object? sender, EventArgs e)
     {
+        if (_suppressSelectionHandling) return;
         if (_grid.CurrentRow?.DataBoundItem is not SpFileRecord record) return;
         if (string.IsNullOrEmpty(record.OpenUrl) || record.OpenUrl == _lastOpenedUrl) return;
         _lastOpenedUrl = record.OpenUrl;

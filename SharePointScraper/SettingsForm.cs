@@ -17,6 +17,7 @@ public class SettingsForm : Form
     private ComboBox _cboFolderType = null!;
     private NumericUpDown _numDelay = null!;
     private NumericUpDown _numJitter = null!;
+    private TextBox _txtDateFormat = null!;
 
     public SettingsForm(AppConfig config)
     {
@@ -29,7 +30,7 @@ public class SettingsForm : Form
     {
         Text = "Settings";
         Width = 620;
-        Height = 280;
+        Height = 320;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
@@ -71,6 +72,7 @@ public class SettingsForm : Form
 
         _numDelay = new NumericUpDown { Minimum = 0, Maximum = 60000, Increment = 100, Width = 90, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 3, 3) };
         _numJitter = new NumericUpDown { Minimum = 0, Maximum = 60000, Increment = 100, Width = 90, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 3, 3) };
+        _txtDateFormat = new TextBox { Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(3, 6, 3, 3) };
 
         layout.Controls.Add(new Label { Text = "Class:", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 9, 3, 3) }, 0, 0);
         layout.Controls.Add(_cboClass, 1, 0);
@@ -88,6 +90,10 @@ public class SettingsForm : Form
 
         layout.Controls.Add(new Label { Text = "Jitter ms:", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 9, 3, 3) }, 0, 4);
         layout.Controls.Add(_numJitter, 1, 4);
+
+        layout.Controls.Add(new Label { Text = "Date format:", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 9, 3, 3) }, 0, 5);
+        layout.Controls.Add(_txtDateFormat, 1, 5);
+        layout.Controls.Add(new Label { Text = "e.g. dd/MM/yyyy HH:mm", AutoSize = true, ForeColor = SystemColors.GrayText, Anchor = AnchorStyles.Left, Margin = new Padding(3, 9, 3, 3) }, 2, 5);
 
         var btnOk = new Button { Text = "OK", DialogResult = DialogResult.OK, AutoSize = true };
         btnOk.Click += (_, _) => SaveToConfig();
@@ -120,6 +126,7 @@ public class SettingsForm : Form
 
         _numDelay.Value = _config.BaseDelayMs;
         _numJitter.Value = _config.JitterMs;
+        _txtDateFormat.Text = _config.DateFormat;
     }
 
     private void SaveToConfig()
@@ -129,6 +136,7 @@ public class SettingsForm : Form
         _config.SelectedFolderSuffix = _cboFolderType.SelectedItem as string ?? _config.SelectedFolderSuffix;
         _config.BaseDelayMs = (int)_numDelay.Value;
         _config.JitterMs = (int)_numJitter.Value;
+        _config.DateFormat = string.IsNullOrWhiteSpace(_txtDateFormat.Text) ? _config.DateFormat : _txtDateFormat.Text;
         _config.Save();
     }
 }
