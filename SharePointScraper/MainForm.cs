@@ -29,6 +29,7 @@ public class MainForm : Form
     private TabPage _tabResults = null!;
     private Button _btnGoToSite = null!;
     private Button _btnSettings = null!;
+    private Button _btnAbout = null!;
     private Label _lblStatus = null!;
     private ProgressBar _progressBar = null!;
     private Label _lblProgress = null!;
@@ -86,19 +87,27 @@ public class MainForm : Form
         _btnSettings = new Button { Text = "Settings", AutoSize = true, Margin = new Padding(3) };
         _btnSettings.Click += BtnSettings_Click;
 
+        _btnAbout = new Button { Text = "About", AutoSize = true, Margin = new Padding(3) };
+        _btnAbout.Click += (_, _) =>
+        {
+            using var dlg = new AboutForm();
+            dlg.ShowDialog(this);
+        };
+
         _lblStatus = new Label { Text = "Not signed in.", AutoSize = true, Margin = new Padding(12, 8, 3, 3) };
         _progressBar = new ProgressBar { Width = 200, Margin = new Padding(12, 5, 3, 3) };
         _lblProgress = new Label { Text = "", AutoSize = true, Margin = new Padding(6, 8, 3, 3) };
 
         topPanel.Controls.Add(_btnGoToSite);
         topPanel.Controls.Add(_btnSettings);
+        topPanel.Controls.Add(_btnAbout);
         topPanel.Controls.Add(_lblStatus);
         topPanel.Controls.Add(_progressBar);
         topPanel.Controls.Add(_lblProgress);
 
         _tabs = new TabControl { Dock = DockStyle.Fill };
-        _tabSignIn = new TabPage("1. Sign in");
-        _tabResults = new TabPage("2. Results");
+        _tabSignIn = new TabPage("Sign in");
+        _tabResults = new TabPage("Results");
 
         _webView = new WebView2 { Dock = DockStyle.Fill };
         _tabSignIn.Controls.Add(_webView);
