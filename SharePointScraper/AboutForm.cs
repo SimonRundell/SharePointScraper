@@ -60,7 +60,6 @@ public class AboutForm : Form
                     SizeMode = PictureBoxSizeMode.Zoom,
                     Width = 220,
                     Height = 90,
-                    BorderStyle = BorderStyle.FixedSingle,
                     Margin = new Padding(3, 3, 3, 12)
                 };
                 layout.Controls.Add(logo);
