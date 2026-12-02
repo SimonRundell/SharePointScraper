@@ -1,5 +1,17 @@
+# Build output
 bin/
 obj/
+
+# Visual Studio
 .vs/
+*.csproj.user
 *.user
+
+# Runtime config and logs (contains tenant/account-specific state, never shared)
 .config.json
+log/
+*.log
+
+# OS cruft
+Thumbs.db
+desktop.ini

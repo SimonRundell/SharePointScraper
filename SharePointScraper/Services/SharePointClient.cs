@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text;
 using System.Text.Json;
 using SharePointScraper.Config;
 using SharePointScraper.Models;
@@ -39,8 +38,12 @@ public class SharePointClient
         _http.Timeout = TimeSpan.FromSeconds(30);
     }
 
-    /// <summary>Recursively walks Working Files -> Student -> Assignment -> Files.</summary>
-    public async Task<List<SpFileRecord>> CrawlAsync(string baseSiteUrl, string rootFolderServerRelativeUrl, CancellationToken ct)
+    /// <summary>
+    /// Recursively walks Working Files -> Student -> Assignment -> Files. <paramref name="onProgress"/>,
+    /// if given, is called once with (0, totalStudents) as soon as the real student count is known
+    /// (right after the root folder listing), then once more per student as their tree comes in.
+    /// </summary>
+    public async Task<List<SpFileRecord>> CrawlAsync(string baseSiteUrl, string rootFolderServerRelativeUrl, CancellationToken ct, Action<int, int>? onProgress = null)
     {
         var results = new List<SpFileRecord>();
 
@@ -49,56 +52,39 @@ public class SharePointClient
         if (studentFolders.Count == 0)
         {
             _log("Still no student folders after a retry. Something other than the usual empty-result " +
-                 "flakiness is wrong - try 'Diagnose root' to check the raw response.");
+                 "flakiness is wrong.");
             return results;
         }
 
-        foreach (var student in studentFolders)
+        onProgress?.Invoke(0, studentFolders.Count);
+
+        for (var i = 0; i < studentFolders.Count; i++)
         {
+            var student = studentFolders[i];
             ct.ThrowIfCancellationRequested();
-            var assignmentFolders = await GetFoldersAsync(baseSiteUrl, student.ServerRelativeUrl, ct);
-            foreach (var assignment in assignmentFolders)
+            var assignments = await GetStudentTreeAsync(baseSiteUrl, student.ServerRelativeUrl, ct);
+            foreach (var (assignmentName, files) in assignments)
             {
-                ct.ThrowIfCancellationRequested();
-                var files = await GetFilesAsync(baseSiteUrl, assignment.ServerRelativeUrl, ct);
                 foreach (var file in files)
                 {
                     results.Add(new SpFileRecord
                     {
                         Student = student.Name,
-                        Assignment = assignment.Name,
+                        Assignment = assignmentName,
                         FileName = file.Name,
                         ServerRelativeUrl = file.ServerRelativeUrl,
                         LastModifiedUtc = file.TimeLastModified,
-                        SizeBytes = long.TryParse(file.Length, out var len) ? len : 0
+                        SizeBytes = long.TryParse(file.Length, out var len) ? len : 0,
+                        OpenUrl = !string.IsNullOrEmpty(file.ServerRedirectedEmbedUrl)
+                            ? file.ServerRedirectedEmbedUrl
+                            : $"{new Uri(baseSiteUrl).GetLeftPart(UriPartial.Authority)}{file.ServerRelativeUrl}?web=1"
                     });
                 }
             }
+            onProgress?.Invoke(i + 1, studentFolders.Count);
         }
 
         return results;
-    }
-
-    /// <summary>Raw dump of a folder's own properties plus its Folders and Files collections - used to
-    /// work out whether a level in the tree is real subfolders or just a metadata-grouped view.</summary>
-    public async Task<string> DiagnoseFolderAsync(string baseSiteUrl, string serverRelativeUrl, CancellationToken ct)
-    {
-        var encoded = Uri.EscapeDataString(serverRelativeUrl);
-        var sb = new StringBuilder();
-
-        var folderJson = await GetWithThrottleAsync(
-            $"{baseSiteUrl}/_api/web/GetFolderByServerRelativeUrl('{encoded}')?$select=Name,ServerRelativeUrl,ItemCount,Exists", ct);
-        sb.AppendLine("FOLDER PROPERTIES:").AppendLine(folderJson).AppendLine();
-
-        var foldersJson = await GetWithThrottleAsync(
-            $"{baseSiteUrl}/_api/web/GetFolderByServerRelativeUrl('{encoded}')/Folders?$select=Name,ServerRelativeUrl,ItemCount", ct);
-        sb.AppendLine("SUBFOLDERS:").AppendLine(foldersJson).AppendLine();
-
-        var filesJson = await GetWithThrottleAsync(
-            $"{baseSiteUrl}/_api/web/GetFolderByServerRelativeUrl('{encoded}')/Files?$select=Name,ServerRelativeUrl,TimeLastModified", ct);
-        sb.AppendLine("FILES:").AppendLine(filesJson);
-
-        return sb.ToString();
     }
 
     private async Task<List<FolderDto>> GetFoldersAsync(string baseSiteUrl, string serverRelativeUrl, CancellationToken ct)
@@ -108,10 +94,32 @@ public class SharePointClient
         return items.Where(f => f.Name != "Forms" && !f.Name.StartsWith('_')).ToList();
     }
 
-    private async Task<List<FileDto>> GetFilesAsync(string baseSiteUrl, string serverRelativeUrl, CancellationToken ct)
+    /// <summary>
+    /// Pulls a student's whole assignment-folder/file tree in one request via nested $expand,
+    /// instead of one /Folders call plus one /Files call per assignment folder (~1+N requests per
+    /// student down to 1). Same empty-result-retries-once safety net as the plain folder listing,
+    /// since the underlying flakiness (front-end node hasn't resolved claims yet) is the same.
+    /// </summary>
+    private async Task<List<(string AssignmentName, List<FileDto> Files)>> GetStudentTreeAsync(string baseSiteUrl, string serverRelativeUrl, CancellationToken ct)
     {
-        var url = $"{baseSiteUrl}/_api/web/GetFolderByServerRelativeUrl('{Uri.EscapeDataString(serverRelativeUrl)}')/Files?$select=Name,ServerRelativeUrl,TimeLastModified,Length";
-        return await GetListWithEmptyRetryAsync<FileDto>(url, serverRelativeUrl, ct);
+        var url = $"{baseSiteUrl}/_api/web/GetFolderByServerRelativeUrl('{Uri.EscapeDataString(serverRelativeUrl)}')" +
+                  "?$expand=Folders,Folders/Files" +
+                  "&$select=Folders/Name,Folders/ServerRelativeUrl,Folders/Files/Name,Folders/Files/ServerRelativeUrl,Folders/Files/TimeLastModified,Folders/Files/Length,Folders/Files/ServerRedirectedEmbedUrl";
+
+        var json = await GetWithThrottleAsync(url, ct);
+        var doc = JsonSerializer.Deserialize<StudentTreeDto>(json) ?? new StudentTreeDto();
+        var assignments = doc.Folders.Where(f => f.Name != "Forms" && !f.Name.StartsWith('_')).ToList();
+
+        if (assignments.Count == 0)
+        {
+            _log($"  -> empty assignment list for '{serverRelativeUrl}', retrying once after a short pause...");
+            await Task.Delay(TimeSpan.FromSeconds(4), ct);
+            json = await GetWithThrottleAsync(url, ct);
+            doc = JsonSerializer.Deserialize<StudentTreeDto>(json) ?? new StudentTreeDto();
+            assignments = doc.Folders.Where(f => f.Name != "Forms" && !f.Name.StartsWith('_')).ToList();
+        }
+
+        return assignments.Select(a => (a.Name, a.Files)).ToList();
     }
 
     /// <summary>
@@ -169,7 +177,9 @@ public class SharePointClient
                 throw new InvalidOperationException($"{(int)response.StatusCode} {response.ReasonPhrase} calling {url}: {body}");
             }
 
-            return await response.Content.ReadAsStringAsync(ct);
+            var responseBody = await response.Content.ReadAsStringAsync(ct);
+            _log($"  body: {responseBody}");
+            return responseBody;
         }
 
         throw new InvalidOperationException($"Exceeded max retries calling {url}");
@@ -177,6 +187,13 @@ public class SharePointClient
 
     private class ODataList<T>
     {
+        // SharePoint's REST envelope wraps the collection as lowercase "value" - every Diagnose dump
+        // shows this (e.g. {"value":[...]}). System.Text.Json's Deserialize is case-sensitive by
+        // default, so without this attribute "value" never binds to this PascalCase property: Value
+        // silently stays at its "= new()" default (empty), with no exception. That's the real cause
+        // of every "Start scan returns 0 folders" result - Diagnose never showed it because it only
+        // ever dumps the raw response text and never deserializes it.
+        [System.Text.Json.Serialization.JsonPropertyName("value")]
         public List<T> Value { get; set; } = new();
     }
 
@@ -186,11 +203,25 @@ public class SharePointClient
         public string ServerRelativeUrl { get; set; } = "";
     }
 
+    private class StudentTreeDto
+    {
+        public List<AssignmentFolderDto> Folders { get; set; } = new();
+    }
+
+    private class AssignmentFolderDto
+    {
+        public string Name { get; set; } = "";
+        public string ServerRelativeUrl { get; set; } = "";
+        public List<FileDto> Files { get; set; } = new();
+    }
+
     private class FileDto
     {
         public string Name { get; set; } = "";
         public string ServerRelativeUrl { get; set; } = "";
         public DateTime TimeLastModified { get; set; }
         public string Length { get; set; } = "0";
+        public string ServerRedirectedEmbedUrl { get; set; } = "";
     }
+
 }

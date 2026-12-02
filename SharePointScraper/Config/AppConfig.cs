@@ -5,11 +5,24 @@ namespace SharePointScraper.Config;
 /// <summary>Settings loaded from .config.json next to the executable. Created with defaults on first run.</summary>
 public class AppConfig
 {
-    public string BaseSiteUrl { get; set; } = "https://adexecollacuk.sharepoint.com/sites/U2FTUCO06A";
-    public string RootFolderServerRelativeUrl { get; set; } = "/sites/U2FTUCO06A/Student Work/Working Files";
-    public int BaseDelayMs { get; set; } = 750;
-    public int JitterMs { get; set; } = 500;
+    /// <summary>The two known subfolder structures under a class site - picked in Settings, not typed.</summary>
+    public static readonly string[] FolderSuffixOptions = { "Student Work/Working Files", "Student Work/Submitted Files" };
+
+    public string TenantRootUrl { get; set; } = "https://adexecollacuk.sharepoint.com";
+    public List<string> ClassNames { get; set; } = new() { "U2FTUCO06A", "U2FTUCO06B" };
+    public string SelectedClassName { get; set; } = "U2FTUCO06A";
+    public string SelectedFolderSuffix { get; set; } = FolderSuffixOptions[0];
+    public int BaseDelayMs { get; set; } = 200;
+    public int JitterMs { get; set; } = 300;
     public int MaxRetries { get; set; } = 5;
+    public int MonitorIntervalMinutes { get; set; } = 5;
+
+    /// <summary>Built from TenantRootUrl + SelectedClassName - not stored directly, so it's always
+    /// in sync with whichever class is currently selected in Settings.</summary>
+    public string BaseSiteUrl => $"{TenantRootUrl}/sites/{SelectedClassName}";
+
+    /// <summary>Built from SelectedClassName + SelectedFolderSuffix - see BaseSiteUrl.</summary>
+    public string RootFolderServerRelativeUrl => $"/sites/{SelectedClassName}/{SelectedFolderSuffix}";
 
     private static readonly string ConfigPath = Path.Combine(AppContext.BaseDirectory, ".config.json");
 
