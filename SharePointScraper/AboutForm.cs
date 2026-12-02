@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using SharePointScraper.Services;
 
 namespace SharePointScraper;
 
@@ -20,8 +21,8 @@ public class AboutForm : Form
         StartPosition = FormStartPosition.CenterParent;
         AutoScaleMode = AutoScaleMode.Font;
 
-        var iconPath = Path.Combine(AppContext.BaseDirectory, "SharePointScraper.ico");
-        if (File.Exists(iconPath)) Icon = new Icon(iconPath);
+        var appIcon = EmbeddedAssets.LoadIcon("SharePointScraper.ico");
+        if (appIcon != null) Icon = appIcon;
 
         // FlowLayoutPanel (TopDown), not TableLayoutPanel: a single-column TableLayoutPanel here was
         // sizing its one column to a shared width derived from all children, which clipped the widest
@@ -37,43 +38,42 @@ public class AboutForm : Form
         };
 
         // Loading is wrapped so a failure is visible in the dialog itself (a red diagnostic label)
-        // instead of just a silent gap - a blank space alone doesn't tell us whether the file was
+        // instead of just a silent gap - a blank space alone doesn't tell us whether the resource was
         // missing, failed to decode, or loaded fine but something about layout hid it.
-        var logoPath = Path.Combine(AppContext.BaseDirectory, "exeter-college-black-text.png");
-        if (!File.Exists(logoPath))
+        try
         {
-            layout.Controls.Add(new Label
-            {
-                Text = $"(logo not found: {logoPath})",
-                ForeColor = Color.Firebrick,
-                AutoSize = true,
-                Margin = new Padding(3, 3, 3, 12)
-            });
-        }
-        else
-        {
-            try
-            {
-                var logo = new PictureBox
-                {
-                    Image = Image.FromFile(logoPath),
-                    SizeMode = PictureBoxSizeMode.Zoom,
-                    Width = 220,
-                    Height = 90,
-                    Margin = new Padding(3, 3, 3, 12)
-                };
-                layout.Controls.Add(logo);
-            }
-            catch (Exception ex)
+            var logoImage = EmbeddedAssets.LoadImage("exeter-college-black-text.png");
+            if (logoImage == null)
             {
                 layout.Controls.Add(new Label
                 {
-                    Text = $"(logo failed to load: {ex.Message})",
+                    Text = "(logo resource not found in assembly)",
                     ForeColor = Color.Firebrick,
                     AutoSize = true,
                     Margin = new Padding(3, 3, 3, 12)
                 });
             }
+            else
+            {
+                layout.Controls.Add(new PictureBox
+                {
+                    Image = logoImage,
+                    SizeMode = PictureBoxSizeMode.Zoom,
+                    Width = 220,
+                    Height = 90,
+                    Margin = new Padding(3, 3, 3, 12)
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            layout.Controls.Add(new Label
+            {
+                Text = $"(logo failed to load: {ex.Message})",
+                ForeColor = Color.Firebrick,
+                AutoSize = true,
+                Margin = new Padding(3, 3, 3, 12)
+            });
         }
 
         var lblTitle = new Label

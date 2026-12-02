@@ -45,6 +45,21 @@ dotnet build
 dotnet run --project SharePointScraper
 ```
 
+## Publishing a standalone exe
+
+```
+cd SharePointScraper
+dotnet publish -p:PublishProfile=FolderProfile
+```
+
+Produces a single self-contained `SharePointScraper.exe` (no loose DLLs, icon, or logo file alongside it - everything is embedded, including the .NET runtime) at:
+
+```
+SharePointScraper\bin\Release\net8.0-windows\publish\win-x64\SharePointScraper.exe
+```
+
+That one file can be copied anywhere and run on its own on a 64-bit Windows machine - no .NET install, no other files needed. It's large (~160MB) because it carries its own runtime; this is expected for a self-contained single-file publish.
+
 ## License
 
 This project is licensed under the [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)](https://creativecommons.org/licenses/by-nc-sa/4.0/) license.

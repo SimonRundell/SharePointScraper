@@ -15,13 +15,12 @@
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
   </ItemGroup>
 
+  <!-- Embedded (not copied to output) so the published single-file exe is genuinely standalone -
+       see Services/EmbeddedAssets.cs. ApplicationIcon above is separate: that's the exe's own Win32
+       icon resource, read at build time regardless of this. -->
   <ItemGroup>
-    <None Update="SharePointScraper.ico">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
-    <None Update="exeter-college-black-text.png">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
+    <EmbeddedResource Include="SharePointScraper.ico" />
+    <EmbeddedResource Include="exeter-college-black-text.png" />
   </ItemGroup>
 
 </Project>

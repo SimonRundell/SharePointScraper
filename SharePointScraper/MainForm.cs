@@ -69,8 +69,8 @@ public class MainForm : Form
         Width = 1150;
         Height = 780;
 
-        var iconPath = Path.Combine(AppContext.BaseDirectory, "SharePointScraper.ico");
-        if (File.Exists(iconPath)) Icon = new Icon(iconPath);
+        var appIcon = EmbeddedAssets.LoadIcon("SharePointScraper.ico");
+        if (appIcon != null) Icon = appIcon;
 
         var topPanel = new FlowLayoutPanel
         {

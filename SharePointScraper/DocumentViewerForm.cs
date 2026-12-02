@@ -1,4 +1,5 @@
 using Microsoft.Web.WebView2.WinForms;
+using SharePointScraper.Services;
 
 namespace SharePointScraper;
 
@@ -18,8 +19,8 @@ public class DocumentViewerForm : Form
         Height = 900;
         StartPosition = FormStartPosition.CenterParent;
 
-        var iconPath = Path.Combine(AppContext.BaseDirectory, "SharePointScraper.ico");
-        if (File.Exists(iconPath)) Icon = new Icon(iconPath);
+        var appIcon = EmbeddedAssets.LoadIcon("SharePointScraper.ico");
+        if (appIcon != null) Icon = appIcon;
 
         _webView = new WebView2 { Dock = DockStyle.Fill };
         Controls.Add(_webView);
