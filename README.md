@@ -18,9 +18,10 @@ Every request is deliberately throttled (configurable delay + jitter between cal
 
 ## Using it
 
-- **Go to site** - navigates the embedded browser to the currently selected class site and starts sign-in. Once signed in, scanning starts automatically.
-- **Settings** - choose which class to scan (an editable list, since classes change each year), which folder structure that site uses (`Student Work/Working Files` or `Student Work/Submitted Files`), and the throttle delay/jitter.
-- The grid shows one row per student. Selecting a row opens that student's latest file live for review/comment.
+- **Load [class name]** - navigates the embedded browser to the currently selected class site and starts sign-in; the button label always shows whichever class is currently selected in Settings. Once signed in, scanning starts automatically.
+- **Settings** - choose which class to scan (an editable list, since classes change each year), which folder structure that site uses (`Student Work/Working Files` or `Student Work/Submitted Files`), the throttle delay/jitter, and the date format used to display "Last Modified" (default `dd/MM/yyyy HH:mm`, the Europe/London convention).
+- **About** - shows the Exeter College logo, author/department credit, and the licence this app is released under.
+- The grid shows one row per student: their assignment, filename, last modified date/time, size, and seconds since last modified. Selecting a row (a deliberate click, not automatic on load) opens that student's latest file live for review/comment.
 - A progress bar and status label show scan activity; the cursor shows an hourglass while a scan is in progress.
 
 ## Configuration
@@ -54,4 +55,8 @@ In short, you are free to share and adapt this work, provided you:
 - **NonCommercial** - don't use it for commercial purposes.
 - **ShareAlike** - distribute any derivative work under the same license.
 
-See [LICENSE](LICENSE) for the full summary, or the link above for the complete legal text.
+See [LICENSE](LICENSE) for the full summary, or the link above for the complete legal text. The same summary, plus author/department credit, is also shown in-app via the **About** button.
+
+## Credit
+
+Developed by Simon Rundell, Department of Cybersecurity and Digital Technologies, Exeter College.

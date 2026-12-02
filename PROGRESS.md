@@ -61,18 +61,30 @@ The project was restructured at work (commit history not available - arrived as 
 - **File-based logging**: the on-screen log textbox is gone. Every run writes a full timestamped log (`log/run_yyyyMMdd_HHmmss.log`) with every request, cookie names (never values), diagnostic headers, and raw response bodies - read the file directly rather than relying on the user to paste screen contents.
 - **Housekeeping**: `README.md` and `LICENSE` added (CC BY-NC-SA 4.0, precis + link per the user's standing licensing preference, not full legal text), an app icon, a publish profile for self-contained `win-x64` output.
 
+## Phase 3 - UI refinements
+
+Requested and completed as a batch of small, independent fixes:
+
+1. **Auto-opening the first student's document on load (bug)**: `DataGridView.SelectionChanged` fires automatically the moment the grid gets focus if it has rows but no `CurrentCell` set - this happens when `_tabs.SelectedTab = _tabResults` hands the grid focus right after a scan populates it, auto-selecting cell (0,0) and triggering the viewer. Fixed by keeping a `_suppressSelectionHandling` flag set for the *entire* scan, including the tab switch and an explicit `_grid.ClearSelection(); _grid.CurrentCell = null;` done *after* that switch - not just around the population loop, which was the first (insufficient) attempt. Opening a document now only happens on a genuine user click.
+2. **Grid columns**: `ServerRelativeUrl` hidden (`Visible = false`, kept internally - `RescanPeriodicallyAsync` still uses it for change detection); a new `SecondsSinceModified` computed property added to `SpFileRecord` (not stored, calculated from `LastModifiedUtc` whenever the grid reads the row); headers explicitly set to "Last Modified" and "Size (Bytes)"; column order controlled by property declaration order in `SpFileRecord.cs` (Seconds Since Modified sits before Size (Bytes) per a follow-up swap request).
+3. **Dynamic button text**: "Go to site" renamed to "Load {SelectedClassName}", updated via `UpdateGoToSiteButtonText()` on startup and whenever Settings closes.
+4. **Configurable date format**: `AppConfig.DateFormat` (default `dd/MM/yyyy HH:mm`, the Europe/London convention), edited via a text field in `SettingsForm`, applied through a `Grid_CellFormatting` handler (converts `LastModifiedUtc` to local time, then formats) rather than baked into the model - so changing it takes effect immediately via `_grid.Refresh()` without needing a fresh scan.
+5. **About dialog** (`AboutForm.cs`): Exeter College logo (`exeter-college-black-text.png`, copied to output via the csproj), app title, "Developed by Simon Rundell, Department of Cybersecurity and Digital Technologies, Exeter College", and the same CC BY-NC-SA 4.0 precis as `LICENSE`/`README.md` with a clickable link to the canonical page.
+   - First layout attempt used a single-column `TableLayoutPanel`, which sizes its one column to a shared width derived from *all* child controls - this clipped the licence link regardless of that control's own `Width`/`AutoSize` settings, and took two rounds of width-nudging to correctly diagnose before switching approach. Fixed by rebuilding the layout on a `FlowLayoutPanel` (`TopDown`, `WrapContents = false`) instead, which stacks children at their own natural size with no shared-width constraint to fight. **Lesson**: when a WinForms auto-sized control is being clipped and nudging its explicit `Width` doesn't fix it, check whether a parent `TableLayoutPanel`'s auto-sized column (not the control itself) is the actual constraint, before trying another width value.
+
 ## Open items
 
-- Confirm the periodic re-scan (`RescanPeriodicallyAsync`) has actually been observed running end-to-end over multiple cycles, not just the initial scan - not yet confirmed in conversation, only inferred from the screenshot (which showed a completed initial scan).
+- Confirm the periodic re-scan (`RescanPeriodicallyAsync`) has actually been observed running end-to-end over multiple cycles, not just the initial scan - not yet confirmed in conversation, only inferred from a screenshot of a completed initial scan.
 - The `GetWithThrottleAsync` method currently logs the full raw response body to the file log on every call - fine for a local file, but worth remembering if log files are ever shared back into chat for debugging (unlike cookie values, response bodies are just student file metadata, not credentials, but still worth a reminder before pasting a whole log file into chat).
 - No automated tests exist. Given the throttling/timing-sensitive nature of this code and how much manual back-and-forth it took to find the real bug, worth considering at least a unit test around the `ODataList<T>` deserialization specifically, so a regression here is caught immediately rather than silently reproducing the multi-day debugging session.
 
 ## Files
 
-- `SharePointScraper/MainForm.cs` - main window: sign-in tab (WebView2), results grid, auto sign-in detection, scan orchestration, periodic rescan wiring, opens `DocumentViewerForm` on row selection.
-- `SharePointScraper/SettingsForm.cs` - modal settings dialog (class list, folder structure, throttle delay/jitter).
+- `SharePointScraper/MainForm.cs` - main window: sign-in tab (WebView2), results grid, auto sign-in detection, scan orchestration, periodic rescan wiring, opens `DocumentViewerForm` on row selection (user-initiated only).
+- `SharePointScraper/SettingsForm.cs` - modal settings dialog (class list, folder structure, throttle delay/jitter, date format).
+- `SharePointScraper/AboutForm.cs` - modal About dialog (logo, credit, licence).
 - `SharePointScraper/DocumentViewerForm.cs` - secondary window showing a student's file live in Office Online.
 - `SharePointScraper/Services/SharePointClient.cs` - throttled REST crawler, now with the fixed `ODataList<T>` deserialization and the fast per-student `$expand` query.
 - `SharePointScraper/Services/FileLogger.cs` - one timestamped log file per run under `log/`.
-- `SharePointScraper/Config/AppConfig.cs` - multi-class config, `.config.json` loader/saver.
-- `SharePointScraper/Models/SpFileRecord.cs` - one row of output (student, assignment, filename, last modified, size, Office Online open URL).
+- `SharePointScraper/Config/AppConfig.cs` - multi-class config, date format, `.config.json` loader/saver.
+- `SharePointScraper/Models/SpFileRecord.cs` - one row of output (student, assignment, filename, last modified, size, computed seconds-since-modified, Office Online open URL).
