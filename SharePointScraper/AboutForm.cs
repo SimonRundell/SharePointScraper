@@ -36,18 +36,45 @@ public class AboutForm : Form
             AutoSize = true
         };
 
+        // Loading is wrapped so a failure is visible in the dialog itself (a red diagnostic label)
+        // instead of just a silent gap - a blank space alone doesn't tell us whether the file was
+        // missing, failed to decode, or loaded fine but something about layout hid it.
         var logoPath = Path.Combine(AppContext.BaseDirectory, "exeter-college-black-text.png");
-        if (File.Exists(logoPath))
+        if (!File.Exists(logoPath))
         {
-            var logo = new PictureBox
+            layout.Controls.Add(new Label
             {
-                Image = Image.FromFile(logoPath),
-                SizeMode = PictureBoxSizeMode.Zoom,
-                Width = 220,
-                Height = 90,
+                Text = $"(logo not found: {logoPath})",
+                ForeColor = Color.Firebrick,
+                AutoSize = true,
                 Margin = new Padding(3, 3, 3, 12)
-            };
-            layout.Controls.Add(logo);
+            });
+        }
+        else
+        {
+            try
+            {
+                var logo = new PictureBox
+                {
+                    Image = Image.FromFile(logoPath),
+                    SizeMode = PictureBoxSizeMode.Zoom,
+                    Width = 220,
+                    Height = 90,
+                    BorderStyle = BorderStyle.FixedSingle,
+                    Margin = new Padding(3, 3, 3, 12)
+                };
+                layout.Controls.Add(logo);
+            }
+            catch (Exception ex)
+            {
+                layout.Controls.Add(new Label
+                {
+                    Text = $"(logo failed to load: {ex.Message})",
+                    ForeColor = Color.Firebrick,
+                    AutoSize = true,
+                    Margin = new Padding(3, 3, 3, 12)
+                });
+            }
         }
 
         var lblTitle = new Label
