@@ -1,4 +1,4 @@
-# SharePoint Scraper
+# SharePoint Live Marking Tool
 
 A .NET 8 WinForms tool for tracking student coursework on a college SharePoint site, built to replace a manual workflow: signing in to SharePoint, navigating to each student's folder, and opening their most recent file as an editor to watch and comment on their work live.
 
